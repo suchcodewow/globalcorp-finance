@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+.git/
+.vs/
+.vscode/
+tests/
+chart/
+.harness/
+docs/
+db/
+*.md

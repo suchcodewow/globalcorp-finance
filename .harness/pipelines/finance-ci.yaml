@@ -1,0 +1,72 @@
+# Harness CI pipeline for globalcorp-finance (stored in Git as a "remote" pipeline).
+#
+# Before importing, replace the REPLACE_ME values. See docs/harness.md.
+#
+# Test Intelligence runs the unit-test project only (tests/Finance.Tests). The MySQL integration
+# tests (tests/Finance.IntegrationTests) need Docker and run in their own step.
+pipeline:
+  name: globalcorp-finance-ci
+  identifier: globalcorp_finance_ci
+  orgIdentifier: REPLACE_ME_ORG
+  projectIdentifier: REPLACE_ME_PROJECT
+  tags:
+    app: globalcorp
+    component: finance
+  properties:
+    ci:
+      codebase:
+        connectorRef: REPLACE_ME_GIT_CONNECTOR
+        repoName: globalcorp-finance
+        build: <+input>
+  stages:
+    - stage:
+        name: Build and Test
+        identifier: build_and_test
+        type: CI
+        spec:
+          cloneCodebase: true
+          caching:
+            enabled: true
+            paths:
+              - /root/.nuget/packages
+          platform:
+            os: Linux
+            arch: Amd64
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              - step:
+                  type: Test
+                  name: Intelligent Tests
+                  identifier: test
+                  spec:
+                    connectorRef: account.harnessImage
+                    image: mcr.microsoft.com/dotnet/sdk:10.0
+                    shell: Sh
+                    command: dotnet test tests/Finance.Tests --logger "junit;LogFilePath=results/{assembly}.xml"
+                    intelligenceMode: true
+                    reports:
+                      - "**/results/*.xml"
+                    envVariables:
+                      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+                      DOTNET_NOLOGO: "1"
+              - step:
+                  type: Run
+                  name: MySQL Integration Tests
+                  identifier: integration_tests
+                  spec:
+                    shell: Sh
+                    command: dotnet test tests/Finance.IntegrationTests
+              - step:
+                  type: BuildAndPushDockerRegistry
+                  name: Build and Push Image
+                  identifier: build_push
+                  spec:
+                    connectorRef: REPLACE_ME_REGISTRY_CONNECTOR
+                    repo: ghcr.io/suchcodewow/globalcorp-finance
+                    tags:
+                      - <+pipeline.sequenceId>
+                      - <+codebase.shortCommitSha>
+                    caching: true

@@ -1,0 +1,43 @@
+# Globalcorp Finance API. Works with plain `helm install` and as a Harness CD Helm service.
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/suchcodewow/globalcorp-finance
+  tag: latest
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Small enough to share one namespace with the rest of Globalcorp.
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+service:
+  type: ClusterIP
+  port: 8080    # the UI calls http://globalcorp-finance:8080
+
+# memory: generated data kept in-process (no database needed)
+# db:     MySQL 8.4. Schema comes from db/changelog via Harness Database DevOps (Liquibase).
+storage:
+  mode: memory
+  mysql:
+    host: globalcorp-mysql
+    port: 3306
+    database: finance
+    user: finance
+    # Secret holding the password, e.g.:
+    #   kubectl create secret generic globalcorp-finance-db --from-literal=password=...
+    passwordSecret:
+      name: globalcorp-finance-db
+      key: password
+
+extraEnv: []
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

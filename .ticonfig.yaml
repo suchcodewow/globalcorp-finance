@@ -1,0 +1,10 @@
+# Harness Test Intelligence: changes to these paths never require running tests.
+config:
+  ignore:
+    - "README.md"
+    - "docs/**/*"
+    - "chart/**/*"
+    - ".harness/**/*"
+    - "Dockerfile"
+    - ".dockerignore"
+    - "docker-compose.yml"

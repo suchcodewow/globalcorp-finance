@@ -1,0 +1,6 @@
+# Globalcorp Finance schema (MySQL 8.4). Applied by Harness Database DevOps (Liquibase).
+# Add new changes as new files in changes/ and include them at the end. Never edit an applied changeset.
+databaseChangeLog:
+  - include:
+      file: changes/001-initial-schema.sql
+      relativeToChangelogFile: true

@@ -1,0 +1,44 @@
+# Local stack: MySQL 8.4, the Liquibase changelog (the same tool Harness Database DevOps runs),
+# and the Finance API in db mode.
+#   docker compose up --build        -> http://localhost:8081/api/v1/users/jdoe/accounts
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: finance
+      MYSQL_USER: finance
+      MYSQL_PASSWORD: finance-local
+      MYSQL_ROOT_PASSWORD: root-local
+    command: ["--innodb-buffer-pool-size=128M", "--performance-schema=OFF"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ufinance", "-pfinance-local"]
+      interval: 3s
+      retries: 30
+    ports: ["3306:3306"]
+
+  liquibase:
+    image: liquibase/liquibase:4.33
+    depends_on:
+      mysql: { condition: service_healthy }
+    volumes:
+      - ./db/changelog:/liquibase/changelog:ro
+    # Install the MySQL JDBC driver only if missing, so re-running the stack (which reuses this
+    # container) doesn't fail on "already installed".
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        (ls /liquibase/lib | grep -q mysql || lpm add mysql --global) &&
+        liquibase --changelog-file=changelog/changelog.yaml
+        --url=jdbc:mysql://mysql:3306/finance --username=finance --password=finance-local update
+
+  finance:
+    build: .
+    depends_on:
+      liquibase: { condition: service_completed_successfully }
+    environment:
+      STORAGE_MODE: db
+      MYSQL_HOST: mysql
+      MYSQL_DATABASE: finance
+      MYSQL_USER: finance
+      MYSQL_PASSWORD: finance-local
+    ports: ["8081:8080"]

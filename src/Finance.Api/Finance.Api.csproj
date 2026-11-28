@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <AssemblyName>Finance.Api</AssemblyName>
+    <RootNamespace>Globalcorp.Finance</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Dapper" />
+    <PackageReference Include="MySqlConnector" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Finance.Tests" />
+    <InternalsVisibleTo Include="Finance.IntegrationTests" />
+  </ItemGroup>
+</Project>
