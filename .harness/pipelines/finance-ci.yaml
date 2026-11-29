@@ -24,12 +24,17 @@ pipeline:
         name: Build and Test
         identifier: build_and_test
         type: CI
+        variables:
+          - name: NUGET_PACKAGES
+            type: String
+            value: /harness/.cache/nuget
         spec:
           cloneCodebase: true
           caching:
             enabled: true
+            key: nuget-{{ checksum "Directory.Packages.props" }}
             paths:
-              - /root/.nuget/packages
+              - /harness/.cache/nuget
           platform:
             os: Linux
             arch: Amd64
@@ -69,7 +74,7 @@ pipeline:
                   identifier: build_push
                   spec:
                     registryRef: globalcorp-images
-                    repo: pkg.harness.io/8mh-fiihquaplub6k0cd-w/globalcorp-images/globalcorp-finance
+                    repo: globalcorp-finance   # registryRef adds pkg.harness.io/<account>/globalcorp-images/
                     tags:
                       - <+pipeline.sequenceId>
                       - <+codebase.shortCommitSha>

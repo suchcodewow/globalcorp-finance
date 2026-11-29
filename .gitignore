@@ -498,3 +498,5 @@ docker-compose.override.yml
 .idea/
 .vscode/
 *.swp
+# CI dependency caches (Harness Cache Intelligence)
+.cache/

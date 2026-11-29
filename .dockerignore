@@ -9,3 +9,5 @@ chart/
 docs/
 db/
 *.md
+# CI dependency caches (Harness Cache Intelligence)
+.cache/
