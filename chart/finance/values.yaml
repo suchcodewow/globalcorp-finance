@@ -3,7 +3,7 @@
 replicaCount: 1
 
 image:
-  repository: ghcr.io/suchcodewow/globalcorp-finance
+  repository: pkg.harness.io/8mh-fiihquaplub6k0cd-w/globalcorp-images/globalcorp-finance   # Harness Artifact Registry (private: needs imagePullSecrets)
   tag: latest
   pullPolicy: IfNotPresent
 

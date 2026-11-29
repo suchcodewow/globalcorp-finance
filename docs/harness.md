@@ -11,12 +11,12 @@ or it can be imported or mirrored into Harness Code.
 | `.ticonfig.yaml` | Paths Test Intelligence ignores |
 | `Dockerfile` | Self-contained multi-stage build |
 
-1. The pipeline lives in Harness at org `globalcorp`, project `default` (account HarnessEvents). It uses
-   the org-level connectors `org.github_suchcodewow` (Git), `org.ghcr_suchcodewow` (image push) and
-   `org.dockerhub` (anonymous pulls), which share the org secret `github_pat` (needs `repo` and
-   `write:packages`).
-2. Import the pipeline from Git (`.harness/pipelines/`). For another project, change the org, project
-   and connector references at the top of the YAML.
+1. The pipeline lives in Harness at org `globalcorp`, project `default` (account HarnessEvents). Code lives in the project's
+   **Harness Code** repo `globalcorp-finance` (the codebase has no connector), images are pushed
+   to the project's **Artifact Registry** `globalcorp-images`, and build images are pulled through
+   `org.dockerhub` (anonymous).
+2. Import the pipeline from the Harness Code repo (`.harness/pipelines/`). For another project, change
+   the org and project at the top of the YAML.
 3. Add Push and Pull Request webhook triggers. TI needs the PR opened and PR merged events.
 
 Notes:
