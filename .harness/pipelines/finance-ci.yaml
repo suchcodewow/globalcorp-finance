@@ -71,6 +71,7 @@ pipeline:
                     # Runs on the build VM (no image) so Testcontainers can use its Docker daemon. The VM's
                     # default SDK is .NET 9, so install the .NET 10 SDK (cached in the workspace) if needed.
                     command: |
+                      mkdir -p /harness/.cache/dotnet-sdk   # cached paths must exist even when unused
                       if ! dotnet --list-sdks 2>/dev/null | grep -q '^10\.'; then
                         export DOTNET_ROOT=/harness/.cache/dotnet-sdk PATH="/harness/.cache/dotnet-sdk:$PATH"
                         if ! dotnet --list-sdks 2>/dev/null | grep -q '^10\.'; then
