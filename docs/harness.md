@@ -11,10 +11,13 @@ or it can be imported or mirrored into Harness Code.
 | `.ticonfig.yaml` | Paths Test Intelligence ignores |
 | `Dockerfile` | Self-contained multi-stage build |
 
-1. Create a Git connector for `suchcodewow/globalcorp-finance` (or use Harness Code).
-2. Create a Docker Registry connector for `ghcr.io` with `write:packages`.
-3. Replace the `REPLACE_ME_*` values and import the pipeline from Git.
-4. Add Push and Pull Request webhook triggers. TI needs the PR opened and PR merged events.
+1. The pipeline lives in Harness at org `globalcorp`, project `default` (account HarnessEvents). It uses
+   the org-level connectors `org.github_suchcodewow` (Git), `org.ghcr_suchcodewow` (image push) and
+   `org.dockerhub` (anonymous pulls), which share the org secret `github_pat` (needs `repo` and
+   `write:packages`).
+2. Import the pipeline from Git (`.harness/pipelines/`). For another project, change the org, project
+   and connector references at the top of the YAML.
+3. Add Push and Pull Request webhook triggers. TI needs the PR opened and PR merged events.
 
 Notes:
 - The Test step runs only `tests/Finance.Tests`, which needs no Docker, so TI selection is clean.
