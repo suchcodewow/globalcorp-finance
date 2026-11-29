@@ -11,3 +11,6 @@ db/
 *.md
 # CI dependency caches (Harness Cache Intelligence)
 .cache/
+
+# Integration-test reports from CI
+results-it/

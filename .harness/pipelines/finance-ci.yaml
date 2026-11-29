@@ -35,6 +35,7 @@ pipeline:
             key: nuget-{{ checksum "Directory.Packages.props" }}
             paths:
               - /harness/.cache/nuget
+              - /harness/.cache/dotnet-sdk
           platform:
             os: Linux
             arch: Amd64
@@ -66,8 +67,24 @@ pipeline:
                   name: MySQL Integration Tests
                   identifier: integration_tests
                   spec:
-                    shell: Sh
-                    command: dotnet test tests/Finance.IntegrationTests
+                    shell: Bash
+                    # Runs on the build VM (no image) so Testcontainers can use its Docker daemon. The VM's
+                    # default SDK is .NET 9, so install the .NET 10 SDK (cached in the workspace) if needed.
+                    command: |
+                      if ! dotnet --list-sdks 2>/dev/null | grep -q '^10\.'; then
+                        export DOTNET_ROOT=/harness/.cache/dotnet-sdk PATH="/harness/.cache/dotnet-sdk:$PATH"
+                        if ! dotnet --list-sdks 2>/dev/null | grep -q '^10\.'; then
+                          curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+                          bash /tmp/dotnet-install.sh --channel 10.0 --install-dir "$DOTNET_ROOT" --no-path
+                        fi
+                      fi
+                      dotnet --version
+                      dotnet test tests/Finance.IntegrationTests --logger "junit;LogFilePath=/harness/results-it/{assembly}.xml"
+                    reports:
+                      type: JUnit
+                      spec:
+                        paths:
+                          - "results-it/*.xml"
               - step:
                   type: BuildAndPushDockerRegistry
                   name: Build and Push Image
