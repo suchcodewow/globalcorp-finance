@@ -96,4 +96,5 @@ pipeline:
                     tags:
                       - <+pipeline.sequenceId>
                       - <+codebase.shortCommitSha>
+                      - latest   # what the charts, deploy.sh and the registry compose file pull by default
                     caching: true
