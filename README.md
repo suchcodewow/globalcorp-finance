@@ -3,11 +3,11 @@
 Banking service for the Globalcorp demo estate: accounts, transactions and transfers.
 The `globalcorp-heritage` UI calls it when `FINANCE_MODE=http`.
 
-- **Stack:** C# / .NET 10 (LTS), ASP.NET Core minimal API, Dapper + MySqlConnector
-- **Storage:** in-memory (default) or **MySQL 8.4 LTS**, chosen with `STORAGE_MODE`
-- **Schema:** a Liquibase changelog in [`db/changelog`](db/changelog), applied by Harness Database DevOps
-- **Tests:** NUnit. Unit tests for Harness Test Intelligence, plus MySQL integration tests (Testcontainers)
-- **Image:** chiseled ASP.NET runtime: no shell, non-root, ~190 MB; uses ~60 MiB of memory at runtime
+- Stack: C# / .NET 10 (LTS), ASP.NET Core minimal API, Dapper + MySqlConnector
+- Storage: in-memory (default) or MySQL 8.4 LTS, chosen with `STORAGE_MODE`
+- Schema: a Liquibase changelog in [`db/changelog`](db/changelog), applied by Harness Database DevOps
+- Tests: NUnit. Unit tests for Harness Test Intelligence, plus MySQL integration tests (Testcontainers)
+- Image: chiseled ASP.NET runtime with no shell, running as non-root, about 190 MB and about 60 MiB of memory at runtime
 
 ## Quick start
 
@@ -46,7 +46,7 @@ same starting data in both storage modes.
 | `MYSQL_DATABASE` / `MYSQL_USER` | `finance` / `finance` | |
 | `MYSQL_PASSWORD` | | Use a Kubernetes secret (see `chart/finance/values.yaml`) |
 
-In `db` mode, `/health/ready` stays unhealthy until MySQL is reachable **and** the changelog
+In `db` mode, `/health/ready` stays unhealthy until MySQL is reachable and the changelog
 has been applied. The service never creates or alters tables itself.
 
 ## Schema changes

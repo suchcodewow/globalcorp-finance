@@ -12,8 +12,8 @@ or it can be imported or mirrored into Harness Code.
 | `Dockerfile` | Self-contained multi-stage build |
 
 1. The pipeline lives in Harness at org `globalcorp`, project `default` (account HarnessEvents). Code lives in the project's
-   **Harness Code** repo `globalcorp-finance` (the codebase has no connector), images are pushed
-   to the project's **Artifact Registry** `globalcorp-images`, and build images are pulled through
+   Harness Code repo `globalcorp-finance` (the codebase has no connector), images are pushed
+   to the project's Artifact Registry `globalcorp-images`, and build images are pulled through
    `org.dockerhub` (anonymous).
 2. Import the pipeline from the Harness Code repo (`.harness/pipelines/`). For another project, change
    the org and project at the top of the YAML.
@@ -33,16 +33,16 @@ The schema is owned by Liquibase, not the application:
 
 - Changelog: `db/changelog/changelog.yaml` (includes `changes/*.sql`)
 - Every changeset has a `--rollback`, so Harness can roll back schema changes.
-- The service's readiness probe fails until the changelog is applied, so CD naturally waits.
+- The service's readiness probe fails until the changelog is applied, so CD waits for it.
 
 Setup:
-1. **Database schema:** point it at this repo and `db/changelog/changelog.yaml`.
-2. **Database instance:** a JDBC connector with URL `jdbc:mysql://<host>:3306/finance` and the
+1. Database schema: point it at this repo and `db/changelog/changelog.yaml`.
+2. Database instance: a JDBC connector with URL `jdbc:mysql://<host>:3306/finance` and the
    `finance` user. Inside the cluster that's `jdbc:mysql://globalcorp-mysql:3306/finance`.
-3. In the deploy pipeline, apply the schema **before** rolling out the finance service.
+3. In the deploy pipeline, apply the schema before rolling out the finance service.
 
 MySQL also has Percona toolkit support in Harness DB DevOps, for online schema changes on large
-tables. That's a good follow-on demo once `transactions` has grown.
+tables, which would make a follow-on demo once `transactions` has grown.
 
 ## CD
 
