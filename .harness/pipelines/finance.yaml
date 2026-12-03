@@ -1,0 +1,139 @@
+pipeline:
+  id: globalcorp_finance
+  name: globalcorp-finance
+  description: Build, test and deploy Globalcorp Finance into <project>-finance on the shared cluster.
+  tags:
+    app: globalcorp
+    component: finance
+  inputs:
+    branch:
+      type: string
+      default: main
+      description: Branch to build and deploy.
+    chart_version:
+      type: string
+      default: 1.0.<+pipeline.sequenceId>
+      description: Chart version to deploy. The default is the chart this run builds.
+  clone:
+    repo: globalcorp-finance
+    ref:
+      type: branch
+      name: ${{inputs.branch}}
+  stages:
+    # Test Intelligence runs the NUnit unit tests in the .NET 10 SDK image. MySQL tests
+    # (tests/Finance.IntegrationTests) use Testcontainers on the build VM's Docker daemon; the VM ships
+    # .NET 9, so the step installs the .NET 10 SDK into the cache.
+    - id: build
+      name: Build
+      runtime: cloud
+      platform:
+        os: linux
+        arch: amd64
+      env:
+        NUGET_PACKAGES: /harness/.cache/nuget
+        DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+        DOTNET_NOLOGO: "1"
+      cache:
+        enabled: true
+        key: nuget-{{ checksum "Directory.Packages.props" }}
+        paths:
+          - /harness/.cache/nuget
+          - /harness/.cache/dotnet-sdk
+      steps:
+        - id: test
+          name: Intelligent Tests
+          run-test:
+            container:
+              connector: org.dockerhub
+              image: mcr.microsoft.com/dotnet/sdk:10.0
+            shell: sh
+            script: dotnet test tests/Finance.Tests --logger "junit;LogFilePath=results/{assembly}.xml"
+            report:
+              type: junit
+              paths:
+                - "**/results/*.xml"
+        - id: integration_tests
+          name: MySQL Integration Tests
+          run:
+            shell: bash
+            script: |
+              mkdir -p /harness/.cache/dotnet-sdk   # cached paths must exist even when unused
+              if ! dotnet --list-sdks 2>/dev/null | grep -q '^10\.'; then
+                export DOTNET_ROOT=/harness/.cache/dotnet-sdk PATH="/harness/.cache/dotnet-sdk:$PATH"
+                if ! dotnet --list-sdks 2>/dev/null | grep -q '^10\.'; then
+                  curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+                  bash /tmp/dotnet-install.sh --channel 10.0 --install-dir "$DOTNET_ROOT" --no-path
+                fi
+              fi
+              dotnet --version
+              dotnet test tests/Finance.IntegrationTests --logger "junit;LogFilePath=/harness/results-it/{assembly}.xml"
+            report:
+              type: junit
+              paths:
+                - "results-it/*.xml"
+        - id: image
+          name: Build and Push Image
+          template:
+            uses: buildAndPushToHAR
+            with:
+              registry: <+project.identifier.toLowerCase().replace("_", "-")>-globalcorp
+              package_name: globalcorp-finance
+              tags:
+                - <+pipeline.sequenceId>
+                - latest
+              caching: true
+        - id: chart
+          name: Package and Push Chart
+          run:
+            container:
+              connector: org.dockerhub
+              image: alpine/k8s:1.31.4
+            shell: sh
+            env:
+              HAR_USER: <+runtime.har.username>
+              HAR_TOKEN: <+runtime.har.token>
+              REGISTRY: pkg.harness.io/<+account.identifier.toLowerCase()>
+              SLUG: <+project.identifier.toLowerCase().replace("_", "-")>
+              TAG: <+pipeline.sequenceId>
+              VERSION: ${{inputs.chart_version}}
+            # The chart is packaged with this run's image baked in, so the Deploy stage needs only the chart version.
+            script: |
+              set -e
+              IMAGE="$REGISTRY/$SLUG-globalcorp/globalcorp-finance:$TAG"
+              yq -i ".image.ref = \"$IMAGE\" | .image.tag = \"$TAG\"" chart/finance/values.yaml
+              helm package chart/finance --version "$VERSION" --app-version "$TAG"
+              echo "$HAR_TOKEN" | helm registry login pkg.harness.io -u "$HAR_USER" --password-stdin
+              helm push "globalcorp-finance-$VERSION.tgz" "oci://$REGISTRY/$SLUG-globalcorp-charts"
+              echo "Pushed globalcorp-finance $VERSION with $IMAGE"
+
+    - id: deploy
+      name: Deploy
+      clone:
+        enabled: false
+      runtime:
+        kubernetes:
+          connector: org.globalcorp_cluster
+          namespace: <+variable.org.deploy_runner_namespace>
+      service:
+        items:
+          - id: org.finance
+      environment:
+        items:
+          - id: org.dev
+            deploy-to: globalcorp_cluster
+      steps:
+        - id: rollingDeploy
+          name: Rolling Deploy
+          template:
+            uses: k8sRollingDeployStep
+          timeout: 10m
+      rollback:
+        - id: rollingRollback
+          name: Rolling Rollback
+          template:
+            uses: k8sRollingRollbackStep
+          timeout: 10m
+      on-failure:
+        - action: stage-rollback
+          errors:
+            - all
