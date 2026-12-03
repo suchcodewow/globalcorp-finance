@@ -126,12 +126,17 @@ pipeline:
           name: Rolling Deploy
           template:
             uses: k8sRollingDeployStep
+            with:
+              # The infrastructure's namespace can't call methods, so the slug is computed here.
+              namespace: <+project.identifier.toLowerCase().replace("_", "-")>-<+service.identifier>
           timeout: 10m
       rollback:
         - id: rollingRollback
           name: Rolling Rollback
           template:
             uses: k8sRollingRollbackStep
+            with:
+              namespace: <+project.identifier.toLowerCase().replace("_", "-")>-<+service.identifier>
           timeout: 10m
       on-failure:
         - action: stage-rollback

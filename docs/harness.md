@@ -3,21 +3,26 @@
 This repo is host-neutral (no GitHub Actions). Harness can read it through a GitHub connector,
 or it can be imported or mirrored into Harness Code.
 
-## CI
+## Build and deploy pipeline
 
-| File | Purpose |
-|---|---|
-| `.harness/pipelines/finance-ci.yaml` | Test Intelligence (unit tests), MySQL integration tests, then build and push |
-| `.ticonfig.yaml` | Paths Test Intelligence ignores |
-| `Dockerfile` | Self-contained multi-stage build |
+`.harness/pipelines/finance.yaml` is a v1 (Harness 3.0) pipeline, `globalcorp-finance`, with two stages:
 
-1. The pipeline lives in Harness at org `globalcorp`, project `default` (account HarnessEvents). Code lives in the project's
-   Harness Code repo `globalcorp-finance` (the codebase has no connector), images are pushed
-   to the project's Artifact Registry `globalcorp-images`, and build images are pulled through
-   `org.dockerhub` (anonymous).
-2. Import the pipeline from the Harness Code repo (`.harness/pipelines/`). For another project, change
-   the org and project at the top of the YAML.
-3. Add Push and Pull Request webhook triggers. TI needs the PR opened and PR merged events.
+| Stage | Runs on | What it does |
+|---|---|---|
+| Build | Harness Cloud | Test Intelligence (NUnit unit tests) and MySQL integration tests (Testcontainers); builds and pushes the image to registry `<project>-globalcorp`; packages `chart/finance` with that image written into `values.yaml` (`image.ref`) and pushes it to `<project>-globalcorp-charts` as version `1.0.<run number>` |
+| Deploy | a pod in the delegate's namespace | Rolling deploy of the org service `finance` to environment `Dev`, infrastructure `Globalcorp cluster`, namespace `<project>-finance`. Rolls back on failure |
+
+`<project>` is the project identifier in lower case with `_` turned into `-`, so the attendee project
+`jauntybadger` builds into `jauntybadger-globalcorp` and deploys into `jauntybadger-finance`. The pipeline
+has no hard-coded org or project, so the same file works in every workshop project.
+
+It relies on org-level pieces (cluster connector, chart connector, environment, infrastructure, service)
+and on the project's two registries, which `globalcorp-platform/scripts/harness-bootstrap.sh` creates.
+`globalcorp-platform/docs/harness.md` lists them all.
+
+Other Harness files: `.ticonfig.yaml` (paths Test Intelligence ignores) and the `Dockerfile`.
+
+Add Push and Pull Request webhook triggers. Test Intelligence needs the PR opened and PR merged events.
 
 Notes:
 - The Test step runs only `tests/Finance.Tests`, which needs no Docker, so TI selection is clean.
@@ -33,7 +38,7 @@ The schema is owned by Liquibase, not the application:
 
 - Changelog: `db/changelog/changelog.yaml` (includes `changes/*.sql`)
 - Every changeset has a `--rollback`, so Harness can roll back schema changes.
-- The service's readiness probe fails until the changelog is applied, so CD waits for it.
+- The service's readiness probe fails until the changelog is applied, so the Deploy stage waits for it.
 
 Setup:
 1. Database schema: point it at this repo and `db/changelog/changelog.yaml`.
@@ -44,8 +49,12 @@ Setup:
 MySQL also has Percona toolkit support in Harness DB DevOps, for online schema changes on large
 tables, which would make a follow-on demo once `transactions` has grown.
 
-## CD
+## Deploy
 
-Use `chart/finance` as a Helm service. Override `image.repository` and `image.tag` from the
-artifact, and set `storage.mode=db` with the MySQL password in a secret
-(`globalcorp-finance-db`, key `password`) to run against MySQL.
+The chart the Deploy stage installs already names the exact image, so the stage takes no values from
+the pipeline. Plain `helm install` still works: `image.ref` is empty by default and the chart falls back
+to `image.repository:image.tag`.
+
+The pipeline deploys in-memory storage. `storage.mode=db` needs MySQL and the password secret
+(`globalcorp-finance-db`, key `password`) in the `<project>-finance` namespace, which the pipeline doesn't
+create yet.

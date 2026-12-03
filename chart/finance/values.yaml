@@ -3,7 +3,7 @@
 replicaCount: 1
 
 image:
-  repository: pkg.harness.io/8mh-fiihquaplub6k0cd-w/globalcorp-images/globalcorp-finance   # Harness Artifact Registry (private: needs imagePullSecrets)
+  repository: pkg.harness.io/8mh-fiihquaplub6k0cd-w/default-globalcorp/globalcorp-finance   # public Harness Artifact Registry of globalcorp/default
   tag: latest
   pullPolicy: IfNotPresent
   # Full image reference (registry/repo:tag). When set it replaces repository:tag. The Harness
