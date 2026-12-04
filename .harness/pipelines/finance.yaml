@@ -1,7 +1,7 @@
 pipeline:
   id: globalcorp_finance
   name: globalcorp-finance
-  description: Build, test and deploy Globalcorp Finance into <project>-finance on the shared cluster.
+  description: Scan, test, build, sign and deploy Globalcorp Finance into <project>-finance on the shared cluster.
   tags:
     app: globalcorp
     component: finance
@@ -40,6 +40,20 @@ pipeline:
           - /harness/.cache/nuget
           - /harness/.cache/dotnet-sdk
       steps:
+        # Security scans fail the build at the severity set here. Gitleaks rates a hardcoded secret
+        # medium, so the secret scan fails on medium; the code and image scans fail on critical.
+        - id: secrets
+          name: Secret Scan
+          template:
+            uses: gitleaksStep
+            with:
+              severity: medium
+        - id: code_scan
+          name: Code Scan
+          template:
+            uses: semgrepStep
+            with:
+              severity: critical
         - id: test
           name: Intelligent Tests
           run-test:
@@ -48,6 +62,8 @@ pipeline:
               image: mcr.microsoft.com/dotnet/sdk:10.0
             shell: sh
             script: dotnet test tests/Finance.Tests --logger "junit;LogFilePath=results/{assembly}.xml"
+            match:
+              - "tests/Finance.Tests/**/*.cs"
             report:
               type: junit
               paths:
@@ -82,6 +98,71 @@ pipeline:
                 - <+pipeline.sequenceId>
                 - latest
               caching: true
+        - id: image_ref
+          name: Record Image Reference
+          run:
+            shell: sh
+            env:
+              SLUG: <+project.identifier.toLowerCase().replace("_", "-")>
+              TAG: <+pipeline.sequenceId>
+            # The supply-chain steps take registry/image:tag as one value, and a value holding two
+            # expressions isn't resolved, so it is built once here and read as a step output.
+            script: |
+              IMAGE="$SLUG-globalcorp/globalcorp-finance:$TAG"
+              echo "IMAGE=$IMAGE"
+            output:
+              - name: IMAGE
+        - id: image_scan
+          name: Image Scan
+          template:
+            uses: aquaTrivyStep
+            with:
+              type: container
+              container_type: harness
+              harness_registry: <+project.identifier.toLowerCase().replace("_", "-")>-globalcorp
+              image_path: globalcorp-finance
+              container_tag: <+pipeline.sequenceId>
+              # Fail on critical vulnerabilities that have a fix. Trivy leaves out findings with no
+              # fix yet, such as the disputed glibc CVE in Debian base images.
+              cli_flags: --ignore-unfixed
+              severity: critical
+        - id: provenance
+          name: SLSA Provenance
+          template:
+            uses: slsaGenerationStep
+            with:
+              source: artifact-registry
+              provider: har
+              artifact_registry: <+pipeline.stages.build.steps.image_ref.output.outputVariables.IMAGE>
+              attest_slsa: true
+              attest_with: Keyless
+              keyless_type: harness
+        - id: sign
+          name: Sign Image
+          template:
+            uses: artifactSigningStep
+            with:
+              source: artifact-registry
+              provider: har
+              artifact_registry: <+pipeline.stages.build.steps.image_ref.output.outputVariables.IMAGE>
+              sign_with: Keyless
+              keyless_type: harness
+        # SBOM runs last: it exports a `type` output that later steps would inherit as an
+        # environment variable, which the provenance and signing plugins misread.
+        - id: sbom
+          name: Generate SBOM
+          template:
+            uses: sbomOrchestrationStep
+            with:
+              mode: generation
+              tool: Syft
+              format: spdx-json
+              source: artifact-registry
+              provider: har
+              artifact_registry: <+pipeline.stages.build.steps.image_ref.output.outputVariables.IMAGE>
+              attest: true
+              attest_type: Keyless
+              keyless_type: harness
         - id: chart
           name: Package and Push Chart
           run:
@@ -121,7 +202,28 @@ pipeline:
         items:
           - id: org.dev
             deploy-to: globalcorp_cluster
+      # Only an image this pipeline signed is deployed, and only after someone approves it.
       steps:
+        - id: verify
+          name: Verify Image Signature
+          template:
+            uses: artifactVerificationStep
+            with:
+              source: artifact-registry
+              provider: har
+              artifact_registry: <+pipeline.stages.build.steps.image_ref.output.outputVariables.IMAGE>
+              verify_with: Keyless
+              keyless_type: harness
+        - id: approve
+          name: Approve Deploy
+          approval:
+            uses: harness
+            with:
+              message: Deploy globalcorp-finance build <+pipeline.sequenceId>?
+              user-groups:
+                - _project_all_users
+              approvers-min-count: 1
+          timeout: 30m
         - id: rollingDeploy
           name: Rolling Deploy
           template:
@@ -130,6 +232,21 @@ pipeline:
               # The infrastructure's namespace can't call methods, so the slug is computed here.
               namespace: <+project.identifier.toLowerCase().replace("_", "-")>-<+service.identifier>
           timeout: 10m
+        - id: smoke
+          name: Smoke Test
+          run:
+            container:
+              connector: org.dockerhub
+              image: alpine/k8s:1.31.4
+            shell: sh
+            env:
+              URL: http://globalcorp-finance.<+project.identifier.toLowerCase().replace("_", "-")>-finance.svc.cluster.local:8080
+              READY_PATH: /health/ready
+            # Runs in the cluster, so it reaches the service by its in-cluster address.
+            script: |
+              set -e
+              curl -fsS "$URL$READY_PATH"; echo
+              curl -fsS "$URL/" | head -c 300; echo
       rollback:
         - id: rollingRollback
           name: Rolling Rollback
